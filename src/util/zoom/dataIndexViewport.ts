@@ -167,6 +167,25 @@ function singlePointHalfWidth(positions: ReadonlyArray<number>, position: number
 }
 
 /**
+ * The lowest and the highest of `values`. A loop instead of Math.min(...values): spreading a large
+ * array into function arguments throws "Maximum call stack size exceeded" past about 100k values,
+ * and a Brush can select every point of a large chart.
+ */
+function extent(values: ReadonlyArray<number>): [number, number] {
+  let min = Infinity;
+  let max = -Infinity;
+  for (const value of values) {
+    if (value < min) {
+      min = value;
+    }
+    if (value > max) {
+      max = value;
+    }
+  }
+  return [min, max];
+}
+
+/**
  * The viewport that shows the data points from `startIndex` to `endIndex`, both included, the way a
  * Brush that slices the data would show them: the first and the last point at the edges of the plot,
  * or the first and the last band filling it. The inverse of {@link dataIndexesInViewport}.
@@ -184,16 +203,17 @@ export function viewportOfDataIndexes(placement: DataPlacement, range: DataIndex
   if (placement.kind === 'bands') {
     const { count, bandOfIndex } = placement;
     const bands = bandOfIndex?.slice(first, last + 1).filter(Number.isFinite) ?? [first, last];
-    return bands.length === 0
-      ? FULL_VIEWPORT
-      : { start: Math.min(...bands) / count, end: (Math.max(...bands) + 1) / count };
+    if (bands.length === 0) {
+      return FULL_VIEWPORT;
+    }
+    const [lowestBand, highestBand] = extent(bands);
+    return { start: lowestBand / count, end: (highestBand + 1) / count };
   }
   const selected = placement.positions.slice(first, last + 1).filter(Number.isFinite);
   if (selected.length === 0) {
     return FULL_VIEWPORT;
   }
-  let start = Math.min(...selected);
-  let end = Math.max(...selected);
+  let [start, end] = extent(selected);
   if (end - start <= TOLERANCE) {
     const halfWidth = singlePointHalfWidth(placement.positions, start);
     start -= halfWidth;

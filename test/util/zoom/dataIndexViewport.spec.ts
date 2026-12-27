@@ -43,6 +43,24 @@ describe('viewportOfDataIndexes', () => {
     expect(viewportOfDataIndexes(evenPoints, { startIndex: 2, endIndex: 2 })).toEqual({ start: 0.375, end: 0.625 });
   });
 
+  it('handles a selection of more points than a function call takes as arguments', () => {
+    const count = 200_000;
+    const points: DataPlacement = {
+      kind: 'points',
+      positions: Array.from({ length: count }, (_, i) => i / (count - 1)),
+    };
+    const viewport = viewportOfDataIndexes(points, { startIndex: 1, endIndex: count - 2 });
+    expect(viewport.start).toBeCloseTo(1 / (count - 1), 12);
+    expect(viewport.end).toBeCloseTo((count - 2) / (count - 1), 12);
+
+    const sharedBands: DataPlacement = {
+      kind: 'bands',
+      count: 10,
+      bandOfIndex: Array.from({ length: count }, (_, i) => Math.floor((i * 10) / count)),
+    };
+    expect(viewportOfDataIndexes(sharedBands, { startIndex: 1, endIndex: count - 2 })).toEqual({ start: 0, end: 1 });
+  });
+
   it('accepts the indexes in either order, and clamps them to the data', () => {
     expect(viewportOfDataIndexes(bands, { startIndex: 4, endIndex: 2 })).toEqual({ start: 0.2, end: 0.5 });
     expect(viewportOfDataIndexes(bands, { startIndex: 5, endIndex: 40 })).toEqual({ start: 0.5, end: 1 });
